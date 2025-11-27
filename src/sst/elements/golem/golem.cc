@@ -20,6 +20,8 @@
 #include <sst/elements/golem/array/mvmComputeArray.h>
 #include <sst/elements/golem/array/mvmFloatArray.h>
 #include <sst/elements/golem/array/mvmIntArray.h>
+#include <sst/elements/golem/vfu/vfu.h>
+#include <sst/elements/golem/vfu/vfuReLU.h>
 
 #ifdef HAVE_NUMPY
 #include <sst/elements/golem/array/crossSimComputeArray.h>
