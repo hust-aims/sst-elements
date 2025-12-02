@@ -110,7 +110,12 @@ array_type = os.getenv("GOLEM_ARRAY_TYPE", "golem.MVMFloatArray")
 #array_type = os.getenv("GOLEM_ARRAY_TYPE", "golem.CrossSimFloatArray")
 #array_type = os.getenv("GOLEM_ARRAY_TYPE", "golem.CrossSimIntArray")
 
+relu_type = os.getenv("GOLEM_RELU_TYPE", "golem.VFUFloatReLU")
+# relu_type = os.getenv("GOLEM_RELU_TYPE", "golem.VFUIntReLU")
+
 num_arrays = int(os.getenv("GOLEM_NUM_ARRAYS", 1))
+
+num_relus = int(os.getenv("GOLEM_NUM_RELUS", 1))
 
 protocol="MESI"
 
@@ -278,14 +283,28 @@ arrayParams = {
     #"CrossSimJSONParameters" : crosssim_json_params
 }
 
-roccarrayParams = {
+reluParams = {
+    "vfuLatency" : "100ns",
+    "clock" : cpu_clock,
+    "max_instructions" : 8,
+    "verbose" : verbosity,
+    "mmioAddr" : 0,
+    "numReLUs" : num_relus,
+    "vfuInputSize" : 6,
+    "vfuOutputSize" : 6,
+    #"CrossSimJSONParameters" : crosssim_json_params
+}
+
+roccArrayParams = {
     "inputOperandSize" : 4,
     "outputOperandSize" : 4
 }
 
-roccParams.update(roccarrayParams)
-arrayParams.update(roccarrayParams)
+roccParams.update(roccArrayParams)
+arrayParams.update(roccArrayParams)
+reluParams.update(roccArrayParams)
 roccParams.update(arrayParams)
+roccParams.update(reluParams)
 
 l1dcacheParams = {
     "access_latency_cycles" : "2",
@@ -381,6 +400,10 @@ class CPU_Builder:
         # CPU.rocc compute array
         computeArray = cpu_rocc.setSubComponent( "array", array_type)
         computeArray.addParams(arrayParams)
+
+        # CPU.rocc ReLU VFU
+        vfuReLU = cpu_rocc.setSubComponent( "vfuReLU", relu_type)
+        vfuReLU.addParams(reluParams)
 
         # CPU.lsq mem interface which connects to D-cache
         cpuDcacheIf = cpu_lsq.setSubComponent( "memory_interface", "memHierarchy.standardInterface" )

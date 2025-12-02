@@ -38,7 +38,7 @@ public:
         {"max_instructions",   "Set the maximum number of instructions permitted in the queue", "8" },
         {"clock",              "Clock frequency for component TimeConverter", "1GHz"},
         {"mmioAddr",           "Address of MMIO interface"},
-        {"numReLUs",            "Number of distinct VFUs in the tile", "1"},
+        {"numReLUs",           "Number of distinct VFUs in the tile", "1"},
         {"vfuInputSize",       "Length of input vector"},
         {"vfuOutputSize",      "Length of output vector"},
         {"inputOperandSize",   "Number of bytes in a single input value"},
