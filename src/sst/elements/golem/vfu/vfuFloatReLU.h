@@ -13,8 +13,8 @@
 // information, see the LICENSE file in the top level directory of the
 // distribution.
 
-#ifndef _VFURELUINT_H
-#define _VFURELUINT_H
+#ifndef _VFUFLOATRELU_H
+#define _VFUFLOATRELU_H
 
 #include <sst/core/component.h>
 #include <sst/elements/golem/vfu/vfuReLU.h>
@@ -22,15 +22,15 @@
 namespace SST {
 namespace Golem {
 
-class VFUReLUInt : public VFUReLU<int64_t> {
+class VFUFloatReLU : public VFUReLU<float> {
 public:
     SST_ELI_REGISTER_SUBCOMPONENT(
-        SST::Golem::VFUReLUInt,
+        SST::Golem::VFUFloatReLU,
         "golem",
-        "VFUReLUInt",
+        "VFUFloatReLU",
         SST_ELI_ELEMENT_VERSION(1, 0, 0),
-        "Implements a ReLU VFU with i64 representation",
-        SST::Golem::VFUReLU<int64_t>)
+        "Implements a ReLU VFU with f32 representation",
+        SST::Golem::VFUReLU<float>)
 
     SST_ELI_DOCUMENT_PARAMS(
         {"vfuLatency",         "Latency of VFU computation, including all data conversion latencies", "100ns" },
@@ -38,15 +38,15 @@ public:
         {"max_instructions",   "Set the maximum number of instructions permitted in the queue", "8" },
         {"clock",              "Clock frequency for component TimeConverter", "1GHz"},
         {"mmioAddr",           "Address of MMIO interface"},
-        {"numVFUs",            "Number of distinct VFUs in the tile", "1"},
+        {"numReLUs",            "Number of distinct VFUs in the tile", "1"},
         {"vfuInputSize",       "Length of input vector"},
         {"vfuOutputSize",      "Length of output vector"},
         {"inputOperandSize",   "Number of bytes in a single input value"},
         {"outputOperandSize",  "Number of bytes in a single output value"},
     )
 
-    VFUReLUInt(ComponentId_t id, Params& params, TimeConverter* tc, Event::HandlerBase* handler)
-        : VFUReLU<int64_t>(id, params, tc, handler) {
+    VFUFloatReLU(ComponentId_t id, Params& params, TimeConverter* tc, Event::HandlerBase* handler)
+        : VFUReLU<float>(id, params, tc, handler) {
         // Constructor can be empty if no additional initialization is required
     }
 };
@@ -54,4 +54,4 @@ public:
 } // namespace Golem
 } // namespace SST
 
-#endif /* _VFURELUINT_H */
+#endif /* _VFUFLOATRELU_H */

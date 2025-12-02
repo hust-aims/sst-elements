@@ -34,7 +34,8 @@ public:
 
     SST_ELI_DOCUMENT_SUBCOMPONENT_SLOTS(
         {"memory_interface", "Set the interface to memory", "SST::Interfaces::StandardMem"},
-        {"array", "Analog array model", "SST::Golem::ComputeArray"})
+        {"array", "Analog array model", "SST::Golem::ComputeArray"},
+        {"vfuReLU", "ReLU VFU model", "SST::Golem::VFU"})
 
     SST_ELI_DOCUMENT_PORTS(
         {"dcache_link", "Connects the RoCC frontend to the data cache", {}})
@@ -48,6 +49,7 @@ public:
          "subcomponents use the TimeConverter", "1GHz"},
         {"mmioAddr", "Address MMIO interface"},
         {"numArrays", "Number of distinct arrays in the tile.", "1"},
+        {"numReLUs", "Number of distinct ReLU VFUs in the tile.", "1"},
         {"arrayInputSize", "Length of input vector (implies array rows)."},
         {"arrayOutputSize", "Length of output vector (implies array columns)."},
         {"inputOperandSize", "Size of input operand in bytes."},

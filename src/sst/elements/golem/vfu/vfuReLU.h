@@ -56,8 +56,8 @@ public:
     }
 
     virtual void handleSelfEvent(Event *ev) override {
-        VfuEvent *aev = static_cast<VfuEvent *>(ev);
-        uint32_t vfuID = aev->getVfuID();
+        VfuEvent *vev = static_cast<VfuEvent *>(ev);
+        uint32_t vfuID = vev->getVfuID();
 
         compute(vfuID);
 

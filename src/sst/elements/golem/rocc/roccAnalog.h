@@ -20,6 +20,7 @@
 #include <sst/core/subcomponent.h>
 #include <sst/core/interfaces/stdMem.h>
 #include <sst/elements/golem/array/computeArray.h>
+#include <sst/elements/golem/vfu/vfu.h>
 #include <sst/elements/vanadis/rocc/vroccinterface.h>
 
 #include <cinttypes>
@@ -68,13 +69,14 @@ public:
         arrayOutputSize = params.find<uint64_t>("arrayOutputSize", 2);
 
         numArrays = params.find<uint64_t>("numArrays", 1);
+        numReLUs = params.find<uint64_t>("numReLUs", 1);
         inputOperandSize = params.find<uint64_t>("inputOperandSize", 4);
         outputOperandSize = params.find<uint64_t>("outputOperandSize", 4);
 
         output->verbose(
             CALL_INFO, 1, 0,
-            "%s: numArrays: %d, arrayInputSize: %d, arrayOutputSize: %d \n",
-            getName().c_str(), numArrays, arrayInputSize, arrayOutputSize);
+            "%s: numArrays: %d, numReLUs: %d, arrayInputSize: %d, arrayOutputSize: %d \n",
+            getName().c_str(), numArrays, numReLUs, arrayInputSize, arrayOutputSize);
 
         std_mem_handlers = new StandardMemHandlers(this, output);
 
@@ -97,10 +99,21 @@ public:
             "array", ComponentInfo::SHARE_NONE, getTimeConverter("1ps"),
             new SST::Event::Handler2<RoCCAnalog<T>, &RoCCAnalog<T>::handleArrayEvent>(this));
 
+        // Currently only supporting ReLU VFU
+        vfuReLU = loadUserSubComponent<Golem::VFU>(
+            "vfuReLU", ComponentInfo::SHARE_NONE, getTimeConverter("1ps"),
+            new SST::Event::Handler2<RoCCAnalog<T>, &RoCCAnalog<T>::handleVfuEvent>(this));
+
         if ( nullptr == array ) {
             output->fatal(
                 CALL_INFO, -1,
                 "Error: Unable to load array model subcomponent for RoCCAnalog.\n");
+        }
+
+        if ( nullptr == vfuReLU ) {
+            output->fatal(
+                CALL_INFO, -1,
+                "Error: Unable to load ReLU model subcomponent for RoCCAnalog.\n");
         }
     }
 
@@ -113,6 +126,7 @@ public:
         delete std_mem_handlers;
         delete memInterface;
         delete array;
+        delete vfuReLU;
     }
 
     bool RoCCFull() override { return roccCmd_q.size() >= max_instructions; }
@@ -153,6 +167,7 @@ public:
         memInterface->setMemoryMappedAddressRegion(mmioStartAddr, inputTotalSize);
         memInterface->init(phase);
         array->init(phase);
+        vfuReLU->init(phase);
     }
 
     // Main clock cycle tick function
@@ -199,6 +214,13 @@ public:
                               "Instruction read: mvm.mv (MVM move vector)\n");
                     moveVector();
                 } break;
+                case 0x6: // ReLU
+                {
+                    output->verbose(CALL_INFO, 9, 0,
+                              "Instruction read: vfu.relu (VFU ReLU)\n");
+                    computeReLU();
+                } break;
+                // TODO: load data to ReLU inputVectors
                 default: {
                     output->verbose(CALL_INFO, 9, 0, "ERROR: unrecognized RoCC func7\n");
                     completeRoCC(1);
@@ -332,6 +354,12 @@ public:
         completeRoCC(0);
     }
 
+    void computeReLU() {
+        uint64_t rs1 = curr_cmd->rs1;
+        vfuReLUStates[rs1] = 1;
+        vfuReLU->beginComputation(static_cast<uint32_t>(rs1));
+    }
+
     void completeRoCC(uint64_t rd_val) {
         output->verbose(CALL_INFO, 9, 0,
             "Finalize RoCC command w/ rd %" PRIu16 ", rd_val %" PRIu64 " \n",
@@ -349,6 +377,13 @@ public:
         Golem::ArrayEvent *aev = static_cast<Golem::ArrayEvent *>(ev);
         uint32_t arrayID = aev->getArrayID();
         arrayStates[arrayID] = 0;
+        completeRoCC(0);
+    }
+
+    void handleVfuEvent(Event *ev) {
+        Golem::VfuEvent *vev = static_cast<Golem::VfuEvent *>(ev);
+        uint32_t vfuID = vev->getVfuID();
+        vfuReLUStates[vfuID] = 0;
         completeRoCC(0);
     }
 
@@ -532,9 +567,12 @@ private:
 
     Golem::ComputeArray *array;
     std::vector<char> arrayStates;
+    Golem::VFU *vfuReLU;
+    std::vector<char> vfuReLUStates;
 
     // Tile Parameters
     int numArrays;
+    int numReLUs;
     int arrayInputSize;
     int arrayOutputSize;
     int inputOperandSize;
