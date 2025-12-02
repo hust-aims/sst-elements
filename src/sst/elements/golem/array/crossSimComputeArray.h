@@ -32,7 +32,7 @@ template<typename T>
 class CrossSimComputeArray : public ComputeArray {
 public:
     SST_ELI_REGISTER_SUBCOMPONENT_DERIVED_API(
-        CrossSimComputeArray<T>,
+        SST::Golem::CrossSimComputeArray<T>,
         SST::Golem::ComputeArray,
         TimeConverter*,
         Event::HandlerBase*
@@ -42,11 +42,11 @@ public:
         {"CrossSimJSONParameters", "JSON configuration for CrossSim", "default"}
     )
 
-    CrossSimComputeArray(ComponentId_t id, Params& params,
+    CrossSimComputeArray(ComponentId_t id,
+                         Params& params,
                          TimeConverter* tc,
                          Event::HandlerBase* handler)
-        : ComputeArray(id, params, tc, handler)
-    {
+        : ComputeArray(id, params, tc, handler) {
         initializePython();
         CrossSimJSON = params.find<std::string>("CrossSimJSONParameters");
 

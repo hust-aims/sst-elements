@@ -26,15 +26,16 @@ template<typename T>
 class MVMComputeArray : public ComputeArray {
 public:
     SST_ELI_REGISTER_SUBCOMPONENT_DERIVED_API(
-            MVMComputeArray<T>,
-            SST::Golem::ComputeArray,
-            TimeConverter*,
-            Event::HandlerBase*
+        SST::Golem::MVMComputeArray<T>,
+        SST::Golem::ComputeArray,
+        TimeConverter*,
+        Event::HandlerBase*
     )
 
-    MVMComputeArray(ComponentId_t id, Params& params,
-                         TimeConverter* tc,
-                         Event::HandlerBase* handler)
+    MVMComputeArray(ComponentId_t id,
+                    Params& params,
+                    TimeConverter* tc,
+                    Event::HandlerBase* handler)
         : ComputeArray(id, params, tc, handler) {
         // Configure selfLink
         selfLink = configureSelfLink("Self", *tc, new Event::Handler2<MVMComputeArray,&MVMComputeArray::handleSelfEvent>(this));
