@@ -22,6 +22,7 @@
 #include <sst/elements/golem/array/mvmIntArray.h>
 #include <sst/elements/golem/vfu/vfu.h>
 #include <sst/elements/golem/vfu/vfuReLU.h>
+#include <sst/elements/golem/vfu/vfuReLUInt.h>
 
 #ifdef HAVE_NUMPY
 #include <sst/elements/golem/array/crossSimComputeArray.h>

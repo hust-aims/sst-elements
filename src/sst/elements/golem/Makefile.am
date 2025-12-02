@@ -24,7 +24,8 @@ libgolem_la_SOURCES = \
 	rocc/roccAnalogFloat.h \
 	rocc/roccAnalogInt.h \
 	vfu/vfu.h \
-	vfu/vfuReLU.h
+	vfu/vfuReLU.h \
+	vfu/vfuReLUInt.h
 
 EXTRA_DIST = \
 	tests/small/mvm_float_array/multi_array/Makefile \

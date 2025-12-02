@@ -27,7 +27,7 @@ template <typename T>
 class VFUReLU : public VFU {
 public:
     SST_ELI_REGISTER_SUBCOMPONENT_DERIVED_API(
-        VFUReLU<T>,
+        SST::Golem::VFUReLU<T>,
         SST::Golem::VFU,
         TimeConverter *,
         Event::HandlerBase *
@@ -43,41 +43,34 @@ public:
         // Initialize vectors
         inputVectors.resize(numVFUs);
         outputVectors.resize(numVFUs);
-        matrixData.resize(numVFUs);
         for (uint32_t i = 0; i < numVFUs; i++) {
             inputVectors[i].resize(vfuInputSize, T());
             outputVectors[i].resize(vfuOutputSize, T());
-            matrixData[i].resize(vfuInputSize * vfuOutputSize, T());
         }
     }
 
-    virtual void beginComputation(uint32_t arrayID) override {
-        SimTime_t latency = getArrayLatency(arrayID);
-        ArrayEvent *ev = new ArrayEvent(arrayID);
+    virtual void beginComputation(uint32_t vfuID) override {
+        SimTime_t latency = getVfuLatency(vfuID);
+        VfuEvent *ev = new VfuEvent(vfuID);
         selfLink->send(latency, ev);
     }
 
     virtual void handleSelfEvent(Event *ev) override {
-        ArrayEvent *aev = static_cast<ArrayEvent *>(ev);
-        uint32_t arrayID = aev->getArrayID();
+        VfuEvent *aev = static_cast<VfuEvent *>(ev);
+        uint32_t vfuID = aev->getVfuID();
 
-        compute(arrayID);
+        compute(vfuID);
 
         (*tileHandler)(ev);
     }
 
-    virtual void setMatrixItem(int32_t arrayID, int32_t index, double value) override {
-        matrixData[arrayID][index] = static_cast<T>(value);
+    virtual void setVectorItem(int32_t vfuID, int32_t index, double value) override {
+        inputVectors[vfuID][index] = static_cast<T>(value);
     }
 
-    virtual void setVectorItem(int32_t arrayID, int32_t index, double value) override {
-        inputVectors[arrayID][index] = static_cast<T>(value);
-    }
-
-    virtual void compute(uint32_t arrayID) override {
-        auto &inputVector = inputVectors[arrayID];
-        auto &outputVector = outputVectors[arrayID];
-        auto &matrix = matrixData[arrayID];
+    virtual void compute(uint32_t vfuID) override {
+        auto &inputVector = inputVectors[vfuID];
+        auto &outputVector = outputVectors[vfuID];
 
         // Ensure output vector is correctly sized
         outputVector.resize(vfuOutputSize);
@@ -86,48 +79,38 @@ public:
         std::fill(outputVector.begin(), outputVector.end(), T());
 
         // Print input vector
-        out.verbose(CALL_INFO, 2, 0, "MVM for array %u:\n\n", arrayID);
+        out.verbose(CALL_INFO, 2, 0, "ReLU for VFU %u:\n\n", vfuID);
         for (uint32_t col = 0; col < vfuInputSize; col++) {
             printValue(inputVector[col]);
         }
         out.verbose(CALL_INFO, 2, 0, "\n\n");
 
-        // Perform matrix-vector multiplication
-        for (uint32_t row = 0; row < vfuOutputSize; row++) {
-            for (uint32_t col = 0; col < vfuInputSize; col++) {
-                outputVector[row] += matrix[row * vfuInputSize + col] * inputVector[col];
-                printValue(matrix[row * vfuInputSize + col]);
-            }
-            out.verbose(CALL_INFO, 2, 0, "  ");
-            printValue(outputVector[row]);
-            out.verbose(CALL_INFO, 2, 0, "\n");
+        // Perform ReLU operation
+        for (uint32_t i = 0; i < vfuInputSize; i++) {
+            outputVector[i] = std::max(static_cast<T>(0), inputVector[i]);
+            printValue(outputVector[i]);
         }
-        out.verbose(CALL_INFO, 2, 0, "\n\n");
+        out.verbose(CALL_INFO, 2, 0, "\n");
     }
 
-    virtual SimTime_t getArrayLatency(uint32_t arrayID) override { return 1; }
+    virtual SimTime_t getVfuLatency(uint32_t vfuID) override { return 1; }
 
-    virtual void moveOutputToInput(uint32_t srcArrayID, uint32_t destArrayID) override {
-        std::copy(outputVectors[srcArrayID].begin(),
-                  outputVectors[srcArrayID].end(),
-                  inputVectors[destArrayID].begin());
+    virtual void *getInputVector(uint32_t vfuID) override {
+        return static_cast<void *>(&inputVectors[vfuID]);
     }
 
-    virtual void *getInputVector(uint32_t arrayID) override {
-        return static_cast<void *>(&inputVectors[arrayID]);
-    }
-
-    virtual void *getOutputVector(uint32_t arrayID) override {
-        return static_cast<void *>(&outputVectors[arrayID]);
+    virtual void *getOutputVector(uint32_t vfuID) override {
+        return static_cast<void *>(&outputVectors[vfuID]);
     }
 
 protected:
     std::vector<std::vector<T>> inputVectors;
     std::vector<std::vector<T>> outputVectors;
-    std::vector<std::vector<T>> matrixData;
 
     void printValue(const T &value) {
-        if constexpr (std::is_same<T, int64_t>::value) {
+        if constexpr (std::is_same<T, int8_t>::value) {
+            out.verbose(CALL_INFO, 2, 0, "%d ", value);
+        } else if constexpr (std::is_same<T, int64_t>::value) {
             out.verbose(CALL_INFO, 2, 0, "%" PRId64 " ", value);
         } else if constexpr (std::is_same<T, float>::value) {
             out.verbose(CALL_INFO, 2, 0, "%f ", value);

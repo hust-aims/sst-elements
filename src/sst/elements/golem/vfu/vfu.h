@@ -28,21 +28,21 @@
 namespace SST {
 namespace Golem {
 
-class ArrayEvent : public SST::Event {
+class VfuEvent : public SST::Event {
 public:
-    ArrayEvent() {}  // For serialization only
-    ArrayEvent(uint32_t array) : SST::Event(), arrayID(array) {}
+    VfuEvent() {}  // For serialization only
+    VfuEvent(uint32_t vfu) : SST::Event(), vfuID(vfu) {}
 
-    uint32_t getArrayID() { return arrayID; };
+    uint32_t getVfuID() { return vfuID; };
 
 protected:
-    uint32_t arrayID;
+    uint32_t vfuID;
 
     void serialize_order(SST::Core::Serialization::serializer &ser) override {
         Event::serialize_order(ser);
-        SST_SER(arrayID);
+        SST_SER(vfuID);
     }
-    ImplementSerializable(SST::Golem::ArrayEvent);
+    ImplementSerializable(SST::Golem::VfuEvent);
 };
 
 class VFU : public SST::SubComponent {
@@ -63,19 +63,19 @@ public:
         {"outputOperandSize", "Size of output operands", "1"},
     )
 
-    VFU(ComponentId_t id, Params &params, TimeConverter *tc,
-        Event::HandlerBase *handler)
-        : SubComponent(id), out("", params.find<int>("verbose", 1), 0, Output::STDOUT),
+    VFU(ComponentId_t id, Params &params, TimeConverter *tc, Event::HandlerBase *handler)
+        : SubComponent(id),
+          out("", params.find<int>("verbose", 1), 0, Output::STDOUT),
           tileHandler(handler) {
-      // Initialize parameters
-      vfuLatency = params.find<UnitAlgebra>("vfuLatency", "100ns");
-      latencyTC = getTimeConverter(vfuLatency);
+        // Initialize parameters
+        vfuLatency = params.find<UnitAlgebra>("vfuLatency", "100ns");
+        latencyTC = getTimeConverter(vfuLatency);
 
-      numVFUs = params.find<uint64_t>("numVFUs", 1);
-      vfuInputSize = params.find<uint64_t>("vfuInputSize", 1);
-      vfuOutputSize = params.find<uint64_t>("vfuOutputSize", 1);
-      inputOperandSize = params.find<uint64_t>("inputOperandSize", 1);
-      outputOperandSize = params.find<uint64_t>("outputOperandSize", 1);
+        numVFUs = params.find<uint64_t>("numVFUs", 1);
+        vfuInputSize = params.find<uint64_t>("vfuInputSize", 1);
+        vfuOutputSize = params.find<uint64_t>("vfuOutputSize", 1);
+        inputOperandSize = params.find<uint64_t>("inputOperandSize", 1);
+        outputOperandSize = params.find<uint64_t>("outputOperandSize", 1);
     }
 
     virtual ~VFU() {}
@@ -85,15 +85,13 @@ public:
     virtual void finish() override {}
     virtual void emergencyShutdown() override {}
 
-    virtual void beginComputation(uint32_t arrayID) = 0;
+    virtual void beginComputation(uint32_t vfuID) = 0;
     virtual void handleSelfEvent(Event *ev) = 0;
-    virtual SimTime_t getArrayLatency(uint32_t arrayID) = 0;
-    virtual void setMatrixItem(int32_t arrayID, int32_t index, double value) = 0;
-    virtual void setVectorItem(int32_t arrayID, int32_t index, double value) = 0;
-    virtual void compute(uint32_t arrayID) = 0;
-    virtual void moveOutputToInput(uint32_t srcArrayID, uint32_t destArrayID) = 0;
-    virtual void *getInputVector(uint32_t arrayID) = 0;
-    virtual void *getOutputVector(uint32_t arrayID) = 0;
+    virtual SimTime_t getVfuLatency(uint32_t vfuID) = 0;
+    virtual void setVectorItem(int32_t vfuID, int32_t index, double value) = 0;
+    virtual void compute(uint32_t vfuID) = 0;
+    virtual void *getInputVector(uint32_t vfuID) = 0;
+    virtual void *getOutputVector(uint32_t vfuID) = 0;
 
 protected:
     SST::Output out;
