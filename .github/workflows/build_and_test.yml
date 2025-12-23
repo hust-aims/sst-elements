@@ -9,7 +9,8 @@ concurrency:
   group: build-and-test-${{github.ref}}-${{github.event.pull_request.number || github.run_number}}
   cancel-in-progress: true
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   # Jobs depend on the output of pre-checks to run.

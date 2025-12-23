@@ -13,7 +13,8 @@ concurrency:
   group: ci-${{github.ref}}-${{github.event.pull_request.number || github.run_number}}
   cancel-in-progress: true
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   prechecks:
@@ -29,6 +30,7 @@ jobs:
     uses: ./.github/workflows/build_and_test.yml
     permissions:
       actions: write
+      contents: read
   all-tests:
     needs: [tests]
     runs-on: ubuntu-24.04
