@@ -67,3 +67,10 @@ class ShiftTarget(TargetGenerator):
 
     def getTypeName(self):
         return "merlin.targetgen.shift"
+
+class CustomTarget(TargetGenerator):
+    def __init__(self):
+        TargetGenerator.__init__(self)
+
+    def getTypeName(self):
+        return "merlin.targetgen.custom"

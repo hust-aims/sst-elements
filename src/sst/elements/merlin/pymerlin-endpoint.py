@@ -45,7 +45,7 @@ class TestJob(Job):
 class OfferedLoadJob(Job):
     def __init__(self,job_id,size):
         Job.__init__(self,job_id,size)
-        self._declareParams("main",["offered_load","num_peers","message_size","link_bw","warmup_time","collect_time","drain_time"])
+        self._declareParams("main",["offered_load","num_peers","message_size","link_bw","warmup_time","collect_time","drain_time", "min", "max", "custom_dest", "custom_volume"])
         self._declareClassVariables(["pattern"])
         self.num_peers = size
         self._lockVariable("num_peers")

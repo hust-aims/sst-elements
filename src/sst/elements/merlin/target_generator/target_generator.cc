@@ -20,6 +20,8 @@
 #include <sst/elements/merlin/target_generator/bit_complement.h>
 #include <sst/elements/merlin/target_generator/shift.h>
 
+#include <sst/elements/merlin/target_generator/custom.h>
+
 namespace SST {
 namespace Merlin {
 
