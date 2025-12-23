@@ -73,6 +73,9 @@ public:
     uint64_t  count;
     SimTime_t backup;
 
+    SimTime_t earliest_send_time;
+    SimTime_t latest_recv_time;
+
     offered_load_complete_event(int generation) :
         Event(),
         generation(generation),
@@ -192,6 +195,11 @@ private:
     // Generator *packetDelayGen;
 
     std::vector<offered_load_complete_event*> complete_event;
+
+    std::vector<std::string> custom_dest;
+    std::vector<std::string> custom_volume;
+
+    bool is_sending;
 
 public:
     OfferedLoad(ComponentId_t cid, Params& params);

@@ -17,6 +17,7 @@
 #include "offeredload/offered_load.h"
 
 #include <sst/core/params.h>
+#include "assert.h"
 
 using namespace SST::Merlin;
 using namespace SST::Interfaces;
@@ -65,7 +66,9 @@ OfferedLoad::OfferedLoad(ComponentId_t cid, Params& params) :
     serialization_time = ((pkt_size / link_bw) / UnitAlgebra("1ps"));
     UnitAlgebra interval = serialization_time / offered_load[0];
     send_interval = interval.getRoundedValue();
-
+    pkt_size.print(std::cout);
+    link_bw.print(std::cout);
+    serialization_time.print(std::cout);
     // Load the specified SimpleNetwork object
 
     // First see if it is defined in the python
@@ -105,6 +108,11 @@ OfferedLoad::OfferedLoad(ComponentId_t cid, Params& params) :
     // packetDestGen = static_cast<TargetGenerator*>(loadSubComponent(pattern, this, params));
     pattern_params->insert(params.get_scoped_params("pattern"));
     pattern_params->insert("pattern_gen",pattern);
+    pattern_params->insert("min", params.find<std::string>("min", "0"));
+    pattern_params->insert("max", params.find<std::string>("max", "0"));
+
+    params.find_array<std::string>("custom_dest", custom_dest);
+    params.find_array<std::string>("custom_volume", custom_volume);
 
     UnitAlgebra warmup_time_ua = params.find<UnitAlgebra>("warmup_time","5us");
     if ( !warmup_time_ua.hasUnits("s") ) {
@@ -174,12 +182,21 @@ void OfferedLoad::finish()
 
 
         // Now, write out a summary table with just the latencies
-
-        out.output("%9s %9s\n","Offered","Average");
+        //assert(0);
+        //printf("finish!!!");
+        //out.output("finish!!!");
+        //out.output("%9s %9s\n","Offered","Average");
+        out.output("%9s %9s\n","Offered","Total");
         out.output("%9s %9s\n","Load ","Latency");
         for ( auto ev : complete_event ) {
             UnitAlgebra average = UnitAlgebra("1ps") * ev->sum / ev->count;
-            out.output("%9.2f %15s",offered_load[ev->generation],average.toStringBestSI().c_str());
+            UnitAlgebra total = UnitAlgebra("1ps") * (ev->latest_recv_time - ev->earliest_send_time);
+            UnitAlgebra begin = UnitAlgebra("1ps") * ev->earliest_send_time;
+            UnitAlgebra end = UnitAlgebra("1ps") * ev->latest_recv_time;
+            //out.output("%9.2f %15s",offered_load[ev->generation],average.toStringBestSI().c_str());
+            out.output("%9.2f %15s",offered_load[ev->generation],total.toStringBestSI().c_str());
+            out.output("%15s %15s",begin.toStringBestSI().c_str(),end.toStringBestSI().c_str());
+
             if ( ev->backup > 0 ) out.output("*\n");
             else out.output("\n");
         }
@@ -206,9 +223,15 @@ void OfferedLoad::setup()
 void
 OfferedLoad::init(unsigned int phase) {
     link_if->init(phase);
+    //out.output("init!!!");
     if ( id == -1 && link_if->isNetworkInitialized() ) {
+        //out.output("init!!!");
         id = link_if->getEndpointID();
+        is_sending = true;
+        //pattern_params->print_all_params(out);
         std::string pattern = pattern_params->find<std::string>("pattern_gen");
+        pattern_params->insert("custom_dest", custom_dest[id]);
+        pattern_params->insert("custom_volume", custom_volume[id]);
         packetDestGen = loadAnonymousSubComponent<TargetGenerator>(pattern, "pattern_gen", 0, ComponentInfo::SHARE_NONE, *pattern_params, id, num_peers);
         delete pattern_params;
     }
@@ -230,6 +253,11 @@ OfferedLoad::complete(unsigned int phase) {
             complete_event[generation]->max = ev->max > complete_event[generation]->max ? ev->max : complete_event[generation]->max;
             complete_event[generation]->count += ev->count;
             complete_event[generation]->backup += ev->backup;
+
+            complete_event[generation]->latest_recv_time =
+ev->latest_recv_time > complete_event[generation]->latest_recv_time ? ev->latest_recv_time : complete_event[generation]->latest_recv_time;
+            complete_event[generation]->earliest_send_time =
+ev->earliest_send_time < complete_event[generation]->earliest_send_time ? ev->earliest_send_time : complete_event[generation]->earliest_send_time;
 
             req = link_if->recvUntimedData();
         }
@@ -259,12 +287,17 @@ OfferedLoad::handle_receives(int vn)
 
             // Get the latency and add it to the complete_event)
             SimTime_t latency = current_time - ((offered_load_event*)req->inspectPayload())->start_time;
+            SimTime_t start_time = ((offered_load_event*)req->inspectPayload())->start_time;
 
             complete_event[generation]->sum += latency;
             complete_event[generation]->sum_of_squares += (latency * latency);
             complete_event[generation]->min = latency < complete_event[generation]->min ? latency : complete_event[generation]->min;
             complete_event[generation]->max = latency > complete_event[generation]->max ? latency : complete_event[generation]->max;
             complete_event[generation]->count++;
+
+            complete_event[generation]->latest_recv_time = current_time > complete_event[generation]->latest_recv_time ? current_time : complete_event[generation]->latest_recv_time;
+            complete_event[generation]->earliest_send_time = start_time < complete_event[generation]->earliest_send_time ? start_time : complete_event[generation]->earliest_send_time;
+
         }
         delete req;
     }
@@ -275,11 +308,13 @@ OfferedLoad::handle_receives(int vn)
 bool
 OfferedLoad::send_notify(int vn)
 {
+    if (!is_sending) {
+        return true;//if the data is finished sending, we stop here
+    }
     // LinkControl just sent something, get current time and see if we
     // can progress and messages
     SimTime_t current_time = getCurrentSimTime(base_tc);
     progress_messages(current_time);
-
     // Determine if we are waiting for room in the LinkControl or not.
     // We are waiting for room if next_time is earlier than
     // current_time
@@ -299,6 +334,9 @@ OfferedLoad::send_notify(int vn)
 void
 OfferedLoad::output_timing(Event* ev)
 {
+    if (!is_sending) {
+        return;//if the data is finished sending, we stop here
+    }
     // TraceFunction trace(CALL_INFO);
     // Time to send next message.  Get current time and see how many
     // we can progress
@@ -327,6 +365,11 @@ OfferedLoad::progress_messages(SimTime_t current_time) {
         while (dest_id == id)
         {   // Make sure the endpoint is not sending to itself
             dest_id = packetDestGen->getNextValue();
+        }
+        if(dest_id == -1)
+        {
+            is_sending = false;
+            return;//if the data is finished sending, we stop here
         }
         SimpleNetwork::Request* req = new SimpleNetwork::Request(dest_id, id, packet_size, true, true, ev);
         link_if->send(req,0);
