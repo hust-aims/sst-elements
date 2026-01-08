@@ -113,6 +113,8 @@ OfferedLoad::OfferedLoad(ComponentId_t cid, Params& params) :
 
     params.find_array<std::string>("custom_dest", custom_dest);
     params.find_array<std::string>("custom_volume", custom_volume);
+    params.find_array<std::string>("custom_delay", custom_delay);
+    params.find_array<std::string>("custom_nextdest", custom_nextdest);
 
     UnitAlgebra warmup_time_ua = params.find<UnitAlgebra>("warmup_time","5us");
     if ( !warmup_time_ua.hasUnits("s") ) {
@@ -232,6 +234,13 @@ OfferedLoad::init(unsigned int phase) {
         std::string pattern = pattern_params->find<std::string>("pattern_gen");
         pattern_params->insert("custom_dest", custom_dest[id]);
         pattern_params->insert("custom_volume", custom_volume[id]);
+        pattern_params->insert("custom_delay", custom_delay[id]);
+        pattern_params->insert("custom_nextdest", custom_nextdest[id]);
+        pattern_params->find_array<int>("custom_dest", dests);
+        pattern_params->find_array<int>("custom_volume", volumes);
+        pattern_params->find_array<int>("custom_delay", delays);
+        pattern_params->find_array<int>("custom_nextdest", nextdests);
+        traffic_cnt = 0;
         packetDestGen = loadAnonymousSubComponent<TargetGenerator>(pattern, "pattern_gen", 0, ComponentInfo::SHARE_NONE, *pattern_params, id, num_peers);
         delete pattern_params;
     }
@@ -364,13 +373,19 @@ OfferedLoad::progress_messages(SimTime_t current_time) {
         int dest_id=id;
         while (dest_id == id)
         {   // Make sure the endpoint is not sending to itself
-            dest_id = packetDestGen->getNextValue();
+            //dest_id = packetDestGen->getNextValue();
+            dest_id = get_dest();
         }
         if(dest_id == -1)
         {
             is_sending = false;
             return;//if the data is finished sending, we stop here
         }
+        if(dest_id == -2)
+        {
+            continue;//indicate a delay
+        }
+        out.output("Endpoint %d sending packet to %" PRI_NID "\n", id, dest_id);
         SimpleNetwork::Request* req = new SimpleNetwork::Request(dest_id, id, packet_size, true, true, ev);
         link_if->send(req,0);
 
@@ -435,4 +450,31 @@ OfferedLoad::end_handler(Event* ev) {
 
 
 
+}
+
+int
+OfferedLoad::get_dest(void) {
+    // TraceFunction trace(CALL_INFO);
+    if(traffic_cnt >= dests.size()) {
+        return -1;
+    }
+    else{
+        if(volume_cnt < volumes[traffic_cnt]) {
+            volume_cnt++;
+        } else {
+            traffic_cnt = traffic_cnt + 1;
+            volume_cnt = 1;
+            if(traffic_cnt >= dests.size()) {
+                return -1;
+            }
+        }
+        if(volume_cnt == 1 && delays[traffic_cnt] > 0) {
+            //next_time = next_time + delays[traffic_cnt];
+            next_time = next_time + delays[traffic_cnt];
+            delays[traffic_cnt] = 0;
+            volume_cnt = 0;
+            return -2; // indicate a delay
+        }
+        return dests[traffic_cnt];
+    }
 }

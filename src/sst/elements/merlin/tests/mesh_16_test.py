@@ -44,7 +44,7 @@ def customTestMeshOfferedLoad():
     ep.message_size = "64B"
     ep.link_bw = "4GB/s"
     ep.warmup_time = "0us"
-    ep.collect_time = "20us"
+    ep.collect_time = "40us"
     ep.drain_time = "10us"
     '''ep.warmup_time = "0us"
     ep.collect_time = "32000ps"
@@ -60,7 +60,9 @@ def customTestMeshOfferedLoad():
     ep.network_interface = networkif'''
 
     ep.custom_dest = ["[4,1,2]","[2]","[1]","[1]"]
-    ep.custom_volume = ["[16,16,16]","[16]","[16]","[0]"]#32指数据包数量
+    ep.custom_volume = ["[16,16,16]","[16]","[16]","[0]"]#指数据包数量
+    ep.custom_delay = ["[0,0,0]","[1000000]","[0]","[0]"]#指推迟时间，单位为ps
+    ep.custom_nextdest = ["[-1,-1,-1]","[-1]","[-1]","[-1]"]#指转发的下一个目标节点，-1表示没有下一个目标节点
 
     ### 构建系统
     system = System()

@@ -185,6 +185,9 @@ private:
     int num_peers;
     int packet_size; // in bits
 
+    int traffic_cnt = 0;
+    int volume_cnt = 0;
+
     uint64_t packets_sent;
     uint64_t packets_recd;
 
@@ -198,6 +201,13 @@ private:
 
     std::vector<std::string> custom_dest;
     std::vector<std::string> custom_volume;
+    std::vector<std::string> custom_delay;
+    std::vector<std::string> custom_nextdest;
+
+    std::vector<int> dests;
+    std::vector<int> volumes;//packets count
+    std::vector<int> delays;//us
+    std::vector<int> nextdests;
 
     bool is_sending;
 
@@ -219,6 +229,8 @@ private:
     void progress_messages(SimTime_t current_time);
 
     void end_handler(Event* ev);
+
+    int get_dest(void); // get dest
 
 };
 
